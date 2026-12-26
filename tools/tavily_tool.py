@@ -4,18 +4,18 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-client = TavilyClient(
-    api_key=os.getenv("TAVILY_API_KEY")
-)
 
 def tavily_search(query):
-    response = client.search(
-        query=query,
-        max_results=5
-    )
+    key = os.getenv("TAVILY_API_KEY")
+    if not key:
+        return "Hotel search provider is not configured."
+    try:
+        response = TavilyClient(api_key=key).search(query=query, max_results=5)
+    except Exception:
+        return "Hotel search unavailable; do not invent verified availability or prices."
 
     results = []
-    for i, r in enumerate(response["results"], 1):
+    for i, r in enumerate(response.get("results", []), 1):
         title   = r.get("title", "Unknown")
         url     = r.get("url", "")
         
