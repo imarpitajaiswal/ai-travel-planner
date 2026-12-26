@@ -1,13 +1,13 @@
 import os
 import io
-import markdown
+import uuid
+from html import escape
 from xhtml2pdf import pisa
 import streamlit as st
 from datetime import datetime
 from langchain_core.messages import HumanMessage
-from main import app
 
-st.set_page_config(page_title="AI Travel Booking System", page_icon="✈️", layout="wide")
+st.set_page_config(page_title="AI Travel Planner", page_icon="✈️", layout="wide")
 
 st.markdown("""
 <style>
@@ -62,11 +62,13 @@ with st.sidebar:
     st.markdown("<div class='sidebar-title'>🌍 AI Travel Planner</div>", unsafe_allow_html=True)
     st.markdown("---")
     
-    thread_id = st.text_input("👤 User ID", value="user_arpita",
-                              help="Your session ID — keeps travel history across queries")
+    if "travel_thread_id" not in st.session_state:
+        st.session_state.travel_thread_id = uuid.uuid4().hex
+    thread_id = st.session_state.travel_thread_id
+    st.caption("Your browser session has an isolated conversation ID.")
 
     st.markdown("<div class='sidebar-title'>Powered by</div>", unsafe_allow_html=True)
-    for tech in ["🔗 LangGraph", "🧠 Groq · LLaMA 3.3 70B", "🐘 PostgreSQL", "🔍 Tavily Search", "✈️ AviationStack"]:
+    for tech in ["🔗 LangGraph", "🧠 Groq · GPT-OSS", "🐘 PostgreSQL", "🔍 Tavily Search", "✈️ AviationStack"]:
         st.markdown(f"<div class='sidebar-chip'>{tech}</div>", unsafe_allow_html=True)
 
 st.markdown("""
@@ -75,13 +77,14 @@ st.markdown("""
     <div class="hero-content">
         <div class="hero-badge">✦ Multi-Agent AI System</div>
         <div class="hero-title">✈️ AI Travel Booking System</div>
-        <div class="hero-sub">Four specialized agents work together to deliver your perfect trip plan.</div>
+        <div class="hero-sub">Four workflow stages combine available search evidence with itinerary suggestions. No booking is made.</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 st.markdown("<div class='input-label'>🗺️ Describe your trip</div>", unsafe_allow_html=True)
-user_query = st.text_area(label="Trip Description", placeholder="e.g. Plan a 7-day Japan trip including flights and hotels...", height=100, label_visibility="collapsed")
+user_query = st.text_area(label="Trip Description", placeholder="e.g. Plan a 3-day trip from DEL to BOM including hotel suggestions...", height=100, label_visibility="collapsed")
+st.caption("Use non-sensitive trip details. Live providers may receive the query, and configured PostgreSQL checkpoints retain workflow state. Flight status is not a fare or booking quote.")
 generate = st.button("🚀 Generate My Travel Plan", use_container_width=True)
 
 AGENT_META = {
@@ -95,6 +98,11 @@ if generate:
     if not user_query.strip():
         st.warning("Please describe your trip first.")
     else:
+        try:
+            from main import app
+        except Exception:
+            st.error("Live providers are not configured or the database is unavailable. Check deployment settings.")
+            st.stop()
         config = {"configurable": {"thread_id": thread_id}}
         collected = {"flight_results": "", "hotel_results": "", "itinerary": "", "final_response": "", "llm_calls": 0}
 
@@ -145,23 +153,19 @@ if generate:
 
         if collected["final_response"]:
             st.markdown("<div class='sec-head'><span>🧠 Final Travel Plan</span></div>", unsafe_allow_html=True)
-            st.markdown(f"<div class='final-card'>{collected['final_response']}</div>", unsafe_allow_html=True)
+            st.markdown(collected["final_response"])
 
         # 1. Save Markdown File Locally
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename_md = f"travel_plan_{timestamp}.md"
         filename_pdf = f"travel_plan_{timestamp}.pdf"
-        save_dir = os.path.join(os.path.dirname(__file__), "travel_plans")
-        os.makedirs(save_dir, exist_ok=True)
 
-        file_content = f"""# Travel Plan\n**Query:** {user_query}\n**User ID:** {thread_id}\n\n---\n{collected['final_response']}"""
+        file_content = f"""# Travel Plan\n**Query:** {user_query}\n\n---\n{collected['final_response']}"""
         
-        with open(os.path.join(save_dir, filename_md), "w", encoding="utf-8") as f:
-            f.write(file_content)
 
         # 2. Helper function to generate styled PDF from Markdown
         def generate_pdf(md_text):
-            html_content = markdown.markdown(md_text)
+            html_content = "<div>" + "<br/>".join(escape(line) for line in md_text.splitlines()) + "</div>"
             styled_html = f"""
             <html>
             <head>
@@ -211,6 +215,6 @@ if generate:
         with info_col:
             st.markdown(f"""
             <div class="save-bar" style="display: flex; align-items: center; justify-content: flex-start; margin-top: 0; height: 100%;">
-                📁 Auto-saved → <code style="margin-left: 8px; background: #0a1520; color: #7ab8f5; padding: 0.15rem 0.4rem; border-radius: 4px;">travel_plans/{filename_md}</code>
+                Downloads are generated in memory. No local plan file is saved.
             </div>
             """, unsafe_allow_html=True)
