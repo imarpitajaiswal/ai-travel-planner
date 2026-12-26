@@ -1,46 +1,32 @@
-# ✈️ AI Travel Booking System (Multi-Agent Architecture)
+# AI Travel Planner
 
-[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
-[![Streamlit App](https://img.shields.io/badge/Streamlit-Live_App-FF4B4B?logo=streamlit&logoColor=white)](https://arpita-ai-travel.streamlit.app/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-orange.svg)](https://python.langchain.com/docs/langgraph)
-[![Groq](https://img.shields.io/badge/Powered%20by-Groq%20%7C%20LLaMA%203-8A2BE2?style=flat)](https://groq.com/)
+A Streamlit travel-planning prototype with a four-stage LangGraph workflow: flight-status lookup, hotel web search, itinerary generation and final synthesis. Uses Groq and PostgreSQL checkpointing. It does not make bookings or confirm fares or availability.
 
-A fully autonomous, multi-agent AI travel planner. Instead of relying on a single large language model to guess your itinerary, this application utilizes a sophisticated **LangGraph** architecture where four specialized AI agents collaborate in real-time to research, negotiate, and synthesize a complete travel plan.
+[Deployment URL](https://arpita-ai-travel.streamlit.app/) (public access and live provider behavior require verification).
 
-🔗 **[Live Application](https://arpita-ai-travel.streamlit.app/)**
+## Local setup
 
----
+Use Python 3.11 and a virtual environment.
 
-## 🧠 The Architecture (Agentic Workflow)
-
-This system moves beyond simple generative text by employing task-specific agents that pass state and memory back and forth until the user's complex travel request is resolved.
-
-1. ✈️ **Flight Agent:** Equipped with live aviation tools to pull real-time flight routes, pricing, and availability.
-2. 🏨 **Hotel Agent:** Secures current accommodation metrics, ratings, and location data.
-3. 🗓️ **Itinerary Agent:** Acts as the routing architect, taking raw data from the Flight and Hotel agents to build a logical, day-by-day schedule.
-4. 🤖 **Final Agent:** The synthesizer. It reviews the entire LangGraph state, formats the final response, and generates a cohesive travel plan that can be exported directly to PDF or Markdown.
-
-## 🛠️ Tech Stack
-
-* **Frontend:** Streamlit (Custom Dark Mode UI)
-* **Orchestration:** LangGraph (Stateful Multi-Agent Framework)
-* **LLM:** LLaMA 3 (via Groq for ultra-low latency inference)
-* **Database / Memory:** PostgreSQL (Hosted on Supabase for persistent thread checkpoints)
-* **Tools:** Tavily Search API, AviationStack API
-* **Export:** `xhtml2pdf`, `markdown`
-
----
-
-## 🚀 Local Installation & Setup
-
-If you want to run this multi-agent system on your local machine, follow these steps:
-
-### 1. Prerequisites
-* **Python 3.11** (Highly recommended for `pycairo` and PDF generation compatibility)
-* A **Supabase** account (for PostgreSQL database)
-* API Keys for **Groq**, **Tavily**, and **AviationStack**
-
-### 2. Clone the Repository
 ```bash
-git clone [https://github.com/imarpitajaiswal/ai-travel-planner.git](https://github.com/imarpitajaiswal/ai-travel-planner.git)
+git clone https://github.com/imarpitajaiswal/ai-travel-planner.git
 cd ai-travel-planner
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run frontend.py
+```
+
+Set the following in an untracked local .env or Streamlit secrets:
+
+- GROQ_API_KEY
+- GROQ_MODEL (optional; defaults to openai/gpt-oss-120b)
+- DATABASE_URL (PostgreSQL)
+- TAVILY_API_KEY (hotel web search)
+- AVIATIONSTACK_API_KEY (flight status)
+
+For a flight-status lookup, include an explicit IATA route, for example DEL to BOM. Search results are evidence, not verified prices or booking availability. Missing providers are reported without fabricating results.
+
+The interface uses an isolated random session identifier and generates exports in memory. PostgreSQL checkpoints persist workflow state, and external providers may receive trip queries. Use synthetic or non-sensitive examples. Configure access and usage limits before enabling public live inference.
+
+Real-provider integration and browser deployment validation are pending.
