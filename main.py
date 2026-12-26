@@ -10,8 +10,6 @@ from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.postgres import PostgresSaver
 
-from tools.tavily_tool import tavily_search
-from tools.flight_tool import search_flights
 
 # ==========================================
 # 1. Environment Load
@@ -22,11 +20,15 @@ load_dotenv()
 try:
     import streamlit as st
     DATABASE_URL = st.secrets.get("DATABASE_URL", os.getenv("DATABASE_URL"))
-    os.environ["GROQ_API_KEY"] = st.secrets.get("GROQ_API_KEY", os.getenv("GROQ_API_KEY"))
-    os.environ["TAVILY_API_KEY"] = st.secrets.get("TAVILY_API_KEY", os.getenv("TAVILY_API_KEY"))
-    os.environ["AVIATIONSTACK_API_KEY"] = st.secrets.get("AVIATIONSTACK_API_KEY", os.getenv("AVIATIONSTACK_API_KEY"))
+    for name in ("GROQ_API_KEY", "TAVILY_API_KEY", "AVIATIONSTACK_API_KEY", "GROQ_MODEL"):
+        value = st.secrets.get(name, os.getenv(name))
+        if isinstance(value, str) and value.strip():
+            os.environ[name] = value
 except Exception:
     DATABASE_URL = os.getenv("DATABASE_URL")
+
+from tools.tavily_tool import tavily_search
+from tools.flight_tool import search_flights
 
 if not DATABASE_URL:
     raise ValueError("❌ CRITICAL ERROR: DATABASE_URL is missing from Streamlit Secrets!")
@@ -34,7 +36,7 @@ if not DATABASE_URL:
 # ==========================================
 # 2. LLM Initialization
 # ==========================================
-llm = ChatGroq(model="llama-3.3-70b-versatile")
+llm = ChatGroq(model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), timeout=45, max_retries=1)
 
 # ==========================================
 # 3. State Definition
@@ -121,7 +123,7 @@ try:
     checkpointer = PostgresSaver(_conn)
     checkpointer.setup()
 except psycopg.OperationalError as e:
-    raise ConnectionError(f"❌ Database Connection Failed: {e}")
+    raise ConnectionError("Travel database connection failed. Verify the configured database.") from None
 
 app = graph.compile(checkpointer=checkpointer)
 
